@@ -1,18 +1,21 @@
+
 from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
 import html
+import io
 import json
 from pathlib import Path
 import re
 import urllib.error
 import urllib.request
 import streamlit as st
+import streamlit.components.v1 as components
 
 
 # ==============================================================================
-# 1. CONFIGURATION
+# 1. CONFIGURATION 
 # ==============================================================================
 @dataclass
 class Project:
@@ -49,21 +52,24 @@ class CredentialDoc:
 
 @dataclass
 class PortfolioConfig:
-   
+    #  Core Identity
     name: str = "Aamna Ansari"
-    title: str = "Applied AI & Automations .  Associate Software Engineer"
-    years_experience: str = "3+ Years"
+  
+    title: str = "AI Engineer & Associate Software Engineer"
+    years_experience: str = "4+ Years"
     location: str = "Karachi, Pakistan · Open to Remote & On-Site Roles"
     availability_badge: str = "Open to AI Engineering & Software Roles"
 
+   
     one_line_pitch: str = (
         "I combine logical problem-solving with modern Python and Agentic AI "
         "to build reliable RAG pipelines, HITL workflows, and production-ready software."
     )
 
+   
     about_paragraphs: tuple[str, ...] = (
         (
-            "Over the past 3 years of learning, logical problem-solving, and software "
+            "Over the past 4 years of learning, logical problem-solving, and software "
             "engineering, I have focused on breaking complex problems into clean, "
             "dependable systems. I combine full-stack and backend fundamentals "
             "(Python, SQL, Django, FastAPI) with modern Agentic AI architectures—"
@@ -86,22 +92,22 @@ class PortfolioConfig:
         ("HDSE 2026", "Software Engineering · Aptech Learning"),
     )
 
-    
+    #  Contact & Form Email Delivery
     email: str = "aamna.ansari.2023@gmail.com"
     phone: str = "0333-3882487"
     github_url: str = "https://github.com/AamnaAnsari"
- 
+
     # Example: "https://formspree.io/f/xabcd123"
     formspree_endpoint: str = "https://formspree.io/f/xjyrrjqo"
 
-   
+    # SEO Metadata
     seo_description: str = (
         "Portfolio of Aamna Ansari — AI Engineer & Associate Software Engineer "
         "specializing in Python, Agentic AI, RAG systems, HITL workflows, MCP servers, and Streamlit."
     )
     seo_url: str = "https://your-portfolio-name.streamlit.app"
 
-   
+    # Skills
     skill_groups: tuple[dict, ...] = (
         {
             "index": "01",
@@ -138,7 +144,7 @@ class PortfolioConfig:
         },
     )
 
-    # Tools and technologies
+    #  Tools & Technologies 
     tools_stack: tuple[str, ...] = (
         "Python",
         "JavaScript",
@@ -207,7 +213,7 @@ class PortfolioConfig:
             github_url="https://github.com/AamnaAnsari/-AI-Document-Q-A-Project-By-Aamna",
             live_url="https://aidocument-assistant-by-amna.streamlit.app/",
             live_label="Live App",
-            screenshot_path="",  
+            screenshot_path="", 
             visual_theme="grid",
             highlights=[
                 "Supports both PDF and TXT uploads with instant structured summarization.",
@@ -252,7 +258,7 @@ class PortfolioConfig:
             github_url="https://github.com/AamnaAnsari/Intelligent-support-ticket-router-By-Aamna",
             live_url="https://intelligent-support-ticket-router-by-aamna.streamlit.app/",
             live_label="Live App",
-            screenshot_path="",  
+            screenshot_path="", 
             visual_theme="nodes",
             highlights=[
                 "Extracts category, 1–5 urgency score, sentiment, and destination team automatically.",
@@ -359,7 +365,7 @@ class PortfolioConfig:
         },
     )
 
-    # Education Timeline 
+    # Education Timeline (from Resume + GIAIC Portal Results)
     education: tuple[dict, ...] = (
         {
             "period": "2024 – Present",
@@ -409,7 +415,7 @@ class PortfolioConfig:
         },
     )
 
-    # GIAIC Education Proof Card
+    # GIAIC Education Proof Card (displayed inside Education section)
     giaic_doc: CredentialDoc = field(
         default_factory=lambda: CredentialDoc(
             id="giaic-results",
@@ -428,7 +434,7 @@ class PortfolioConfig:
         )
     )
 
-    # Certifications & Official Credentials Showcase 
+    # Certifications & Official Credentials Showcase (PDFs & PNGs both supported!)
     certifications: tuple[CredentialDoc, ...] = (
         CredentialDoc(
             id="panaversity-summer-school",
@@ -437,7 +443,7 @@ class PortfolioConfig:
             issuer="Academic Council of Panaversity",
             date="Conferred July 25, 2026",
             signatories="Signed by Zia Khan (President, Academic Council) · QR-verifiable credential.",
-            file_path="panaversity_certificate.png",
+            file_path="panaversity_certificate.png",  # Or "Aamna_Ansari_Certificate-pana1.pdf"
             button_label="View Panaversity Certificate ↗",
             description=(
                 "Awarded to Aamna Ansari for successfully passing the AI Summer School "
@@ -482,7 +488,7 @@ class PortfolioConfig:
         ),
     )
 
-    # Official Recommendation 
+    # Official Recommendation Letter
     show_testimonials: bool = True
     testimonials: tuple[dict, ...] = (
         {
@@ -503,7 +509,7 @@ class PortfolioConfig:
         },
     )
 
-    #  Services / What I Build for Teams
+    #: Services / What I Build for Teams
     services: tuple[dict, ...] = (
         {
             "number": "01",
@@ -614,6 +620,86 @@ def encode_file_data_uri(file_path: Path) -> tuple[str, bool]:
         return f"data:application/pdf;base64,{data}", True
     mime = "jpeg" if suffix in {"jpg", "jpeg"} else suffix or "png"
     return f"data:image/{mime};base64,{data}", False
+
+
+@st.cache_data(show_spinner=False)
+def render_pdf_preview_png(file_path_str: str, scale: float = 2.0) -> bytes | None:
+    """Render page 1 of a PDF to PNG bytes via pypdfium2 so Chrome never blocks it."""
+    try:
+        import pypdfium2 as pdfium  # type: ignore
+    except ImportError:
+        return None
+    try:
+        pdf = pdfium.PdfDocument(file_path_str)
+        page = pdf[0]
+        bitmap = page.render(scale=scale)
+        pil_img = bitmap.to_pil()
+        buf = io.BytesIO()
+        pil_img.save(buf, format="PNG")
+        bitmap.close()
+        page.close()
+        pdf.close()
+        return buf.getvalue()
+    except Exception:
+        return None
+
+
+def render_pdfjs_viewer(pdf_bytes: bytes, height: int = 600) -> None:
+    """Render PDF pages onto HTML5 canvas via PDF.js (never blocked by Chrome)."""
+    b64 = base64.b64encode(pdf_bytes).decode("ascii")
+    viewer_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8" />
+      <style>
+        html, body {{
+          margin: 0; padding: 8px; background: #181B22;
+          display: flex; flex-direction: column; align-items: center; gap: 10px;
+          font-family: system-ui, -apple-system, sans-serif; color: #E2E6EE;
+        }}
+        canvas {{
+          max-width: 100%; height: auto !important; border-radius: 8px;
+          box-shadow: 0 8px 24px rgba(0,0,0,0.35); background: #FFFFFF;
+        }}
+        #status {{ font-size: 13px; opacity: 0.85; padding: 12px; }}
+      </style>
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    </head>
+    <body>
+      <div id="status">Loading PDF preview...</div>
+      <div id="pages"></div>
+      <script>
+        (async function () {{
+          try {{
+            pdfjsLib.GlobalWorkerOptions.workerSrc =
+              "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+            const raw = atob("{b64}");
+            const bytes = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+            const pdf = await pdfjsLib.getDocument({{ data: bytes }}).promise;
+            document.getElementById("status").style.display = "none";
+            const container = document.getElementById("pages");
+            for (let p = 1; p <= pdf.numPages; p++) {{
+              const page = await pdf.getPage(p);
+              const viewport = page.getViewport({{ scale: 1.5 }});
+              const canvas = document.createElement("canvas");
+              const ctx = canvas.getContext("2d");
+              canvas.width = viewport.width;
+              canvas.height = viewport.height;
+              container.appendChild(canvas);
+              await page.render({{ canvasContext: ctx, viewport }}).promise;
+            }}
+          }} catch (err) {{
+            document.getElementById("status").textContent =
+              "Preview unavailable in browser — use the Download Official PDF button below.";
+          }}
+        }})();
+      </script>
+    </body>
+    </html>
+    """
+    components.html(viewer_html, height=height, scrolling=True)
 
 
 def send_via_formspree(
@@ -2207,19 +2293,19 @@ class PortfolioApp:
                     self._open_project_modal(project)
 
     def _open_credential_modal(self, doc: CredentialDoc) -> None:
-        """Display full-resolution verified image OR embedded PDF + download button."""
+        """Display full-resolution verified image OR Chrome-safe PDF preview + download."""
         resolved = resolve_asset_path(doc.file_path)
 
         def _body() -> None:
             st.caption(f"{doc.issuer} · {doc.date}")
             if resolved is not None:
-                uri, is_pdf = encode_file_data_uri(resolved)
+                is_pdf = resolved.suffix.lower() == ".pdf"
                 if is_pdf:
-                    render_html(
-                        f'<iframe src="{uri}#view=FitH" title="{html.escape(doc.title)}" '
-                        f'style="width:100%;height:620px;border:1px solid var(--border);'
-                        f'border-radius:10px;background:#FFFFFF;"></iframe>'
-                    )
+                    png_bytes = render_pdf_preview_png(str(resolved), scale=2.4)
+                    if png_bytes is not None:
+                        st.image(png_bytes, use_container_width=True)
+                    else:
+                        render_pdfjs_viewer(resolved.read_bytes(), height=600)
                     st.write("")
                     st.download_button(
                         label="⬇ Download Official PDF",
@@ -2250,19 +2336,28 @@ class PortfolioApp:
                 _body()
 
     def _render_credential_card(self, doc: CredentialDoc, stagger_idx: int = 1) -> None:
-        """Reusable card renderer supporting both PDF embeds and PNG/JPG images."""
+        """Reusable card renderer supporting Chrome-safe PDF previews and PNG/JPG images."""
         resolved = resolve_asset_path(doc.file_path)
         is_pdf = False
 
         if resolved is not None:
-            uri, is_pdf = encode_file_data_uri(resolved)
+            is_pdf = resolved.suffix.lower() == ".pdf"
             if is_pdf:
-                preview_html = (
-                    f'<iframe class="cert-pdf-frame" '
-                    f'src="{uri}#toolbar=0&navpanes=0&scrollbar=0&view=FitH" '
-                    f'title="{html.escape(doc.title)}"></iframe>'
-                )
+                png_bytes = render_pdf_preview_png(str(resolved), scale=1.8)
+                if png_bytes is not None:
+                    png_uri = "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+                    preview_html = f'<img src="{png_uri}" alt="{html.escape(doc.title)}" />'
+                else:
+                    preview_html = (
+                        f'<div class="cert-placeholder" style="flex-direction:column;gap:8px;">'
+                        f'<span style="font-size:1.7rem;">📄</span>'
+                        f'<strong>Verified Official PDF</strong>'
+                        f'<span style="font-size:0.8rem;opacity:0.8;">'
+                        f'{html.escape(resolved.name)} · Click below to view or download</span>'
+                        f"</div>"
+                    )
             else:
+                uri, _ = encode_file_data_uri(resolved)
                 preview_html = f'<img src="{uri}" alt="{html.escape(doc.title)}" />'
         else:
             preview_html = (
